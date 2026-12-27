@@ -28,6 +28,7 @@ class Store: ObservableObject {
     static let prefKeyDefaultBaseUrl = "defaultBaseUrl"
     static let prefKeyAttachmentAutoDownloadMaxSize = "attachmentAutoDownloadMaxSize"
     static let prefKeyCriticalAlertsEnabled = "criticalAlertsEnabled"
+    static let prefKeyCriticalAlertSound = "criticalAlertSound"
     static let autoDownloadNever = Constants.autoDownloadNever
     static let autoDownloadAlways = Constants.autoDownloadAlways
     static let autoDownload100KB = Constants.autoDownload100KB
@@ -157,6 +158,19 @@ class Store: ObservableObject {
                 try context.save()
             } catch let error {
                 Log.w(Store.tag, "Cannot save critical alerts setting", error)
+                rollbackAndRefresh()
+            }
+        }
+    }
+
+    /// Pass `nil` to use the global critical alert tone.
+    func updateSubscription(subscription: Subscription, criticalAlertSound identifier: String?) {
+        context.performAndWait {
+            do {
+                subscription.criticalAlertSound = identifier
+                try context.save()
+            } catch let error {
+                Log.w(Store.tag, "Cannot save critical alert sound", error)
                 rollbackAndRefresh()
             }
         }
@@ -440,6 +454,22 @@ class Store: ObservableObject {
         }
     }
 
+    func getCriticalAlertSound() -> CriticalAlertSound {
+        CriticalAlertSound.resolved(from: getPreference(key: Store.prefKeyCriticalAlertSound)?.value)
+    }
+
+    func saveCriticalAlertSound(_ sound: CriticalAlertSound) {
+        do {
+            let pref = getPreference(key: Store.prefKeyCriticalAlertSound) ?? Preference(context: context)
+            pref.key = Store.prefKeyCriticalAlertSound
+            pref.value = sound.rawValue
+            try context.save()
+        } catch let error {
+            Log.w(Store.tag, "Cannot store critical alert sound preference", error)
+            rollbackAndRefresh()
+        }
+    }
+
     /// The subscription's own setting wins. Without one (or for an unknown topic), the global toggle applies.
     /// Called from the NSE's background thread, so all reads stay on the context queue.
     func criticalAlertsEnabled(baseUrl: String, topic: String) -> Bool {
@@ -452,6 +482,18 @@ class Store: ObservableObject {
             case .useGlobal:
                 return getCriticalAlertsEnabled()
             }
+        }
+    }
+
+    /// The subscription's own tone wins. Without one (or for an unknown topic), the global tone applies.
+    /// Unknown stored identifiers resolve to the system default critical sound.
+    /// Called from the NSE's background thread, so all reads stay on the context queue.
+    func resolvedCriticalAlertSound(baseUrl: String, topic: String) -> CriticalAlertSound {
+        context.performAndWait {
+            if let override = getSubscription(baseUrl: baseUrl, topic: topic)?.criticalAlertSoundOverride {
+                return CriticalAlertSound.resolved(from: override)
+            }
+            return getCriticalAlertSound()
         }
     }
 

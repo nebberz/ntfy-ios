@@ -8,7 +8,7 @@ import Testing
 struct ModelMigrationTests {
     /// Every earlier model version a build may have written (released or from main). When adding a model version,
     /// add the previous current one here.
-    static let shippedVersions = ["Model", "Model 2", "Model 3"]
+    static let shippedVersions = ["Model", "Model 2", "Model 3", "Model 4"]
 
     /// Loaded once and stripped of their subclasses before any store uses them: a second model claiming Subscription
     /// etc. would confuse Store's entity lookups. The current version is always Store.model, never a second load.
@@ -42,14 +42,18 @@ struct ModelMigrationTests {
     @Test(arguments: [
         ("Model", "customDisplayName"),
         ("Model", "criticalAlerts"),
-        ("Model 2", "criticalAlerts")
+        ("Model 2", "criticalAlerts"),
+        ("Model", "criticalAlertSound"),
+        ("Model 2", "criticalAlertSound"),
+        ("Model 3", "criticalAlertSound"),
+        ("Model 4", "criticalAlertSound")
     ])
     func oldVersionLacksLaterAttribute(version: String, attribute: String) throws {
         let model = try #require(Self.oldVersions[version])
         #expect(model.entitiesByName["Subscription"]?.attributesByName[attribute] == nil)
     }
 
-    @Test(arguments: ["customDisplayName", "criticalAlerts"])
+    @Test(arguments: ["customDisplayName", "criticalAlerts", "criticalAlertSound"])
     func currentVersionHasAttribute(attribute: String) {
         #expect(Store.model.entitiesByName["Subscription"]?.attributesByName[attribute] != nil)
     }
@@ -86,6 +90,7 @@ struct ModelMigrationTests {
         #expect(rows.first?.value(forKey: "topic") as? String == "garage")
         #expect(rows.first?.value(forKey: "customDisplayName") == nil)
         #expect(rows.first?.value(forKey: "criticalAlerts") as? Int16 == CriticalAlertsSetting.useGlobal.rawValue)
+        #expect(rows.first?.value(forKey: "criticalAlertSound") == nil)
 
         let deleted = NSEntityDescription.insertNewObject(forEntityName: "DeletedNotification", into: migrated.viewContext)
         deleted.setValue("m1", forKey: "id")

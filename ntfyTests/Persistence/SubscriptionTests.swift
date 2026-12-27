@@ -19,6 +19,7 @@ struct SubscriptionTests {
     @Test func newSubscriptionUsesGlobalCriticalAlerts() {
         let subscription = store.saveSubscription(baseUrl: "https://example.com", topic: "garage")
         #expect(subscription.criticalAlertsSetting == .useGlobal)
+        #expect(subscription.criticalAlertSoundOverride == nil)
     }
 
     @Test(arguments: [

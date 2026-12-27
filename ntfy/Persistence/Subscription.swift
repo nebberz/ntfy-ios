@@ -13,6 +13,14 @@ extension Subscription {
         CriticalAlertsSetting(rawValue: criticalAlerts) ?? .useGlobal
     }
 
+    /// Per-subscription tone override. `nil` means use the global critical alert tone.
+    var criticalAlertSoundOverride: String? {
+        guard let criticalAlertSound, !criticalAlertSound.isEmpty else {
+            return nil
+        }
+        return criticalAlertSound
+    }
+
     func urlString() -> String {
         return topicUrl(baseUrl: baseUrl ?? "?", topic: topic ?? "?")
     }

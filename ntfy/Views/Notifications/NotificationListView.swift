@@ -77,6 +77,7 @@ struct NotificationListView: View {
                             self.showingRenameSheet = true
                         }
                         criticalAlertsMenu
+                        criticalAlertSoundMenu
                         Button("Send test notification") {
                             self.sendTestNotification()
                         }
@@ -250,6 +251,27 @@ struct NotificationListView: View {
                 showingCriticalAlertsDenied = true
             }
         }
+    }
+
+    private var criticalAlertSoundMenu: some View {
+        Menu("Critical alert tone") {
+            Picker("Critical alert tone", selection: Binding(
+                get: { subscription.criticalAlertSoundOverride },
+                set: setCriticalAlertSound
+            )) {
+                Text("Use default (\(store.getCriticalAlertSound().title))")
+                    .tag(String?.none)
+                ForEach(CriticalAlertSound.allCases) { sound in
+                    Text(sound.title).tag(Optional(sound.rawValue))
+                }
+            }
+        }
+    }
+
+    private func setCriticalAlertSound(_ identifier: String?) {
+        store.updateSubscription(subscription: subscription, criticalAlertSound: identifier)
+        let sound = identifier.map { CriticalAlertSound.resolved(from: $0) } ?? store.getCriticalAlertSound()
+        CriticalAlertSoundPreview.play(sound)
     }
 
     @ViewBuilder

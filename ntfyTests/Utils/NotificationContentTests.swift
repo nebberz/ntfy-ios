@@ -1,3 +1,5 @@
+import CoreData
+import Foundation
 import Testing
 import UserNotifications
 @testable import ntfy
@@ -20,12 +22,15 @@ struct NotificationContentTests {
     private func withCriticalAlerts(enabled: Bool, authorized: Bool, _ body: () -> Void) {
         let previousEnabled = Store.shared.getCriticalAlertsEnabled()
         let previousAuthorized = Store.getCriticalAlertsAuthorized()
+        let previousSound = Store.shared.getCriticalAlertSound()
         defer {
             Store.shared.saveCriticalAlertsEnabled(previousEnabled)
             Store.saveCriticalAlertsAuthorized(previousAuthorized)
+            Store.shared.saveCriticalAlertSound(previousSound)
         }
         Store.shared.saveCriticalAlertsEnabled(enabled)
         Store.saveCriticalAlertsAuthorized(authorized)
+        Store.shared.saveCriticalAlertSound(.default)
         body()
     }
 
@@ -46,8 +51,48 @@ struct NotificationContentTests {
     @Test(arguments: [(true, true), (true, false), (false, true), (false, false)])
     func priorityFiveIsCriticalOnlyWhenEnabledAndAuthorized(enabled: Bool, authorized: Bool) {
         withCriticalAlerts(enabled: enabled, authorized: authorized) {
-            let level = content(priority: 5).interruptionLevel
-            #expect(level == (enabled && authorized ? .critical : .timeSensitive))
+            let notification = content(priority: 5)
+            #expect(notification.interruptionLevel == (enabled && authorized ? .critical : .timeSensitive))
+            #expect(notification.sound == (enabled && authorized ? .defaultCritical : .default))
+        }
+    }
+
+    @Test(arguments: [Int16(1), 2, 3, 4])
+    func nonCriticalPrioritiesKeepTheDefaultNotificationSound(priority: Int16) {
+        withCriticalAlerts(enabled: true, authorized: true) {
+            Store.shared.saveCriticalAlertSound(.siren)
+            #expect(content(priority: priority).sound == .default)
+        }
+    }
+
+    @Test func customGlobalToneIsUsedForCriticalAlerts() {
+        withCriticalAlerts(enabled: true, authorized: true) {
+            Store.shared.saveCriticalAlertSound(.chime)
+            #expect(content(priority: 5).sound == CriticalAlertSound.chime.notificationSound())
+        }
+    }
+
+    @Test func subscriptionToneOverridesGlobalTone() {
+        let topic = "tone-\(UUID().uuidString.prefix(8))"
+        let subscription = Store.shared.saveSubscription(baseUrl: "https://ntfy.sh", topic: topic)
+        defer { Store.shared.delete(subscription: subscription) }
+        Store.shared.updateSubscription(subscription: subscription, criticalAlertSound: CriticalAlertSound.bell.rawValue)
+
+        withCriticalAlerts(enabled: true, authorized: true) {
+            Store.shared.saveCriticalAlertSound(.chime)
+            #expect(content(priority: 5, topic: topic).sound == CriticalAlertSound.bell.notificationSound())
+        }
+    }
+
+    @Test func unknownStoredToneFallsBackToDefaultCritical() {
+        withCriticalAlerts(enabled: true, authorized: true) {
+            Store.shared.saveCriticalAlertSound(.chime)
+            let request = Preference.fetchRequest()
+            request.predicate = NSPredicate(format: "key = %@", Store.prefKeyCriticalAlertSound)
+            let pref = try? Store.shared.context.fetch(request).first
+            pref?.value = "not-a-tone"
+            try? Store.shared.context.save()
+            #expect(content(priority: 5).sound == .defaultCritical)
         }
     }
 
