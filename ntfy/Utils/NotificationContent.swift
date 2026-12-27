@@ -56,7 +56,7 @@ extension UNMutableNotificationContent {
             self.relevanceScore = 0.75
         case 5:
             if Store.shared.criticalAlertsEnabled(baseUrl: baseUrl, topic: message.topic) && Store.getCriticalAlertsAuthorized() {
-                self.sound = .defaultCritical
+                self.sound = Store.shared.resolvedCriticalAlertSound(baseUrl: baseUrl, topic: message.topic).notificationSound()
                 self.interruptionLevel = .critical
             } else {
                 self.sound = .default

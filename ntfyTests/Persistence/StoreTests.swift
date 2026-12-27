@@ -303,4 +303,47 @@ struct StoreTests {
         #expect(fetched.criticalAlertsSetting == .off)
         #expect(!store.context.hasChanges)
     }
+
+    @Test func criticalAlertSoundDefaultsToSystemDefault() {
+        #expect(store.getCriticalAlertSound() == .default)
+    }
+
+    @Test func criticalAlertSoundPreferencePersists() {
+        store.saveCriticalAlertSound(.siren)
+        #expect(store.getCriticalAlertSound() == .siren)
+        store.saveCriticalAlertSound(.default)
+        #expect(store.getCriticalAlertSound() == .default)
+    }
+
+    @Test func resolvedCriticalAlertSoundPrefersSubscriptionOverride() {
+        store.saveCriticalAlertSound(.chime)
+        let subscription = store.saveSubscription(baseUrl: "https://example.com", topic: "alerts")
+        #expect(store.resolvedCriticalAlertSound(baseUrl: "https://example.com/", topic: "alerts") == .chime)
+
+        store.updateSubscription(subscription: subscription, criticalAlertSound: CriticalAlertSound.bell.rawValue)
+        #expect(store.resolvedCriticalAlertSound(baseUrl: "https://example.com", topic: "alerts") == .bell)
+
+        store.updateSubscription(subscription: subscription, criticalAlertSound: nil)
+        #expect(store.resolvedCriticalAlertSound(baseUrl: "https://example.com", topic: "alerts") == .chime)
+    }
+
+    @Test func resolvedCriticalAlertSoundFallsBackWhenStoredIdentifierIsUnknown() {
+        store.saveCriticalAlertSound(.pulse)
+        let subscription = store.saveSubscription(baseUrl: "https://example.com", topic: "alerts")
+        store.updateSubscription(subscription: subscription, criticalAlertSound: "not-a-tone")
+        #expect(store.resolvedCriticalAlertSound(baseUrl: "https://example.com", topic: "alerts") == .default)
+    }
+
+    @Test func resolvedCriticalAlertSoundForUnknownTopicFollowsGlobal() {
+        store.saveCriticalAlertSound(.alarm)
+        #expect(store.resolvedCriticalAlertSound(baseUrl: "https://example.com", topic: "missing") == .alarm)
+    }
+
+    @Test func unknownGlobalCriticalAlertSoundFallsBackToDefault() throws {
+        let pref = Preference(context: store.context)
+        pref.key = Store.prefKeyCriticalAlertSound
+        pref.value = "not-a-tone"
+        try store.context.save()
+        #expect(store.getCriticalAlertSound() == .default)
+    }
 }

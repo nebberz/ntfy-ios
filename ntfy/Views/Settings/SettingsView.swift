@@ -28,6 +28,7 @@ struct SettingsView: View {
                         + "or a Focus is on. Override this per topic from the topic's ⋯ menu.")
                 ) {
                     CriticalAlertsSettingView()
+                    CriticalAlertSoundSettingView()
                 }
                 Section(
                     header: Text("Users"),
